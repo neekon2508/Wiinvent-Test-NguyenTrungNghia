@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!--
+        ⚠️  FILE NÀY CHỈ CHẠY TRÊN MÔI TRƯỜNG DEV
+        context="dev" được set ở master changelog (includeAll ... context="dev")
+        Trên staging/production: file này bị bỏ qua hoàn toàn.
+
+        Quy tắc seed data:
+          - KHÔNG dùng autoIncrement id khi insert thủ công → set id cụ thể
+            để tránh conflict với data thật sau này.
+          - Dùng id âm hoặc id lớn (9000+) để tránh trùng với data production.
+    -->
+
+    <changeSet id="v1.0.0-data-001-seed-users" author="neekon"
+               context="dev">
+        <comment>Seed data mẫu cho bảng users — chỉ chạy trên dev</comment>
+
+        <insert tableName="users">
+            <column name="username">daniel_craig</column>
+            <column name="display_name">Daniel Craig</column>
+            <column name="avatar_url">https://example.com/avatars/daniel.jpg</column>
+            <column name="total_points" valueNumeric="4456"/>
+            <column name="created_at" valueDate="2026-01-01T00:00:00"/>
+            <column name="updated_at" valueDate="2026-01-01T00:00:00"/>
+        </insert>
+
+        <insert tableName="users">
+            <column name="username">test_user</column>
+            <column name="display_name">Test User</column>
+            <column name="avatar_url">https://example.com/avatars/test.jpg</column>
+            <column name="total_points" valueNumeric="0"/>
+            <column name="created_at" valueDate="2026-01-01T00:00:00"/>
+            <column name="updated_at" valueDate="2026-01-01T00:00:00"/>
+        </insert>
+
+        <!--
+            Rollback: xóa data đã insert khi cần reset dev DB.
+            Dùng delete thay vì truncate để an toàn hơn với FK.
+        -->
+        <rollback>
+            <delete tableName="users">
+                <where>username IN ('daniel_craig', 'test_user')</where>
+            </delete>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="v1.0.0-data-002-seed-checkin-history" author="neekon"
+               context="dev">
+        <comment>Seed data mẫu cho checkin_history — chỉ chạy trên dev</comment>
+
+        <!--
+            Giả sử daniel_craig (user_id=1) đã checkin 3 ngày liên tiếp.
+            Dữ liệu này giúp test UI streak display mà không cần tự tay checkin.
+        -->
+        <insert tableName="checkin_history">
+            <column name="user_id" valueNumeric="1"/>
+            <column name="checkin_date" valueDate="2026-01-01"/>
+            <column name="day_in_streak" valueNumeric="1"/>
+            <column name="points_earned" valueNumeric="10"/>
+            <column name="created_at" valueDate="2026-01-01T08:00:00"/>
+        </insert>
+
+        <insert tableName="checkin_history">
+            <column name="user_id" valueNumeric="1"/>
+            <column name="checkin_date" valueDate="2026-01-02"/>
+            <column name="day_in_streak" valueNumeric="2"/>
+            <column name="points_earned" valueNumeric="20"/>
+            <column name="created_at" valueDate="2026-01-02T09:00:00"/>
+        </insert>
+
+        <insert tableName="checkin_history">
+            <column name="user_id" valueNumeric="1"/>
+            <column name="checkin_date" valueDate="2026-01-03"/>
+            <column name="day_in_streak" valueNumeric="3"/>
+            <column name="points_earned" valueNumeric="30"/>
+            <column name="created_at" valueDate="2026-01-03T07:30:00"/>
+        </insert>
+
+        <rollback>
+            <delete tableName="checkin_history">
+                <where>user_id = 1</where>
+            </delete>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

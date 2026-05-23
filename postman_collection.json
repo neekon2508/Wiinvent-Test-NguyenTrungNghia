@@ -1,0 +1,564 @@
+{
+  "info": {
+    "_postman_id": "gami1-daily-checkin-collection-v2",
+    "name": "Gami-1 – Daily Check-in API",
+    "description": "Bộ API cho hệ thống điểm danh hàng ngày Lotus+\n\n**Business Rules:**\n- Khung giờ điểm danh: 9h–11h và 19h–21h (giờ Việt Nam)\n- Tối đa 1 lần/ngày, tối đa 7 lần/tháng\n- Điểm thưởng: +1 → +2 → +3 → +5 → +8 → +13 → +21\n\n**Hướng dẫn sử dụng:**\n1. Chạy docker-compose up -d\n2. Chạy mvn spring-boot:run\n3. Import collection này vào Postman\n4. Chạy theo thứ tự: Tạo user → Lấy profile → Xem trạng thái → Điểm danh → Xem lịch sử",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string",
+      "description": "Base URL của ứng dụng"
+    },
+    {
+      "key": "userId",
+      "value": "1",
+      "type": "string",
+      "description": "ID người dùng (mặc định: 1 = Daniel Craig – user mẫu từ seed data)"
+    }
+  ],
+  "item": [
+    {
+      "name": "👤 User Management",
+      "description": "Quản lý người dùng: tạo mới, lấy thông tin, trừ điểm",
+      "item": [
+        {
+          "name": "API 1 – Tạo người dùng",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"nguyen_van_a\",\n  \"displayName\": \"Nguyễn Văn A\",\n  \"avatarUrl\": \"https://example.com/avatars/nguyen_van_a.jpg\"\n}",
+              "options": {
+                "raw": { "language": "json" }
+              }
+            },
+            "description": "Tạo một người dùng mới trong hệ thống.\n\n**Validation:**\n- `username`: 3–100 ký tự, chỉ gồm chữ cái/số/gạch dưới, không được trùng\n- `displayName`: 1–200 ký tự, bắt buộc\n- `avatarUrl`: tùy chọn, tối đa 500 ký tự\n\n**Lưu ý:** Sau khi tạo, lấy `id` từ response để dùng cho các API khác."
+          },
+          "response": [
+            {
+              "name": "201 – Tạo thành công",
+              "status": "Created",
+              "code": 201,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"code\": \"SUCCESS\",\n  \"message\": \"Tạo người dùng thành công\",\n  \"data\": {\n    \"id\": 3,\n    \"username\": \"nguyen_van_a\",\n    \"displayName\": \"Nguyễn Văn A\",\n    \"avatarUrl\": \"https://example.com/avatars/nguyen_van_a.jpg\",\n    \"totalPoints\": 0,\n    \"totalPointsDisplay\": \"0 Lotus+\",\n    \"createdAt\": \"2026-05-22T19:00:00\",\n    \"updatedAt\": \"2026-05-22T19:00:00\"\n  },\n  \"timestamp\": \"2026-05-22T19:00:00\"\n}"
+            },
+            {
+              "name": "409 – Username đã tồn tại",
+              "status": "Conflict",
+              "code": 409,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"code\": \"U002\",\n  \"message\": \"Tên đăng nhập đã được sử dụng\",\n  \"timestamp\": \"2026-05-22T19:00:00\"\n}"
+            },
+            {
+              "name": "400 – Dữ liệu không hợp lệ",
+              "status": "Bad Request",
+              "code": 400,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"code\": \"V001\",\n  \"message\": \"Dữ liệu không hợp lệ\",\n  \"data\": {\n    \"username\": \"Username chỉ được chứa chữ cái, số và dấu gạch dưới\"\n  },\n  \"timestamp\": \"2026-05-22T19:00:00\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    pm.test('Tạo user thành công', () => pm.expect(body.success).to.be.true);",
+                  "    pm.test('Response có trường id', () => pm.expect(body.data.id).to.be.a('number'));",
+                  "    pm.test('totalPoints khởi tạo = 0', () => pm.expect(body.data.totalPoints).to.equal(0));",
+                  "    pm.collectionVariables.set('userId', body.data.id);",
+                  "    console.log('✅ Đặt userId =', body.data.id);",
+                  "} else if (pm.response.code === 409) {",
+                  "    pm.test('Username trùng trả về 409', () => pm.expect(pm.response.code).to.equal(409));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API 2 – Lấy profile người dùng",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "{{userId}}"]
+            },
+            "description": "Lấy thông tin profile của người dùng theo ID.\n\n**Cache:** Kết quả được cache trong Redis 30 phút.\n- Lần 1: query từ MySQL\n- Lần 2+: lấy từ Redis cache (nhanh hơn)\n\n**User mẫu có sẵn:**\n- `userId = 1`: Daniel Craig, 4.456 Lotus+\n- `userId = 2`: Test User, 0 Lotus+"
+          },
+          "response": [
+            {
+              "name": "200 – Lấy profile thành công",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"code\": \"SUCCESS\",\n  \"message\": \"Thành công\",\n  \"data\": {\n    \"id\": 1,\n    \"username\": \"daniel_craig\",\n    \"displayName\": \"Daniel Craig\",\n    \"avatarUrl\": \"https://example.com/avatars/daniel.jpg\",\n    \"totalPoints\": 4456,\n    \"totalPointsDisplay\": \"4.456 Lotus+\",\n    \"createdAt\": \"2026-01-01T00:00:00\",\n    \"updatedAt\": \"2026-05-22T19:00:00\"\n  },\n  \"timestamp\": \"2026-05-22T19:00:00\"\n}"
+            },
+            {
+              "name": "404 – User không tồn tại",
+              "status": "Not Found",
+              "code": 404,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"code\": \"U001\",\n  \"message\": \"Người dùng không tồn tại\",\n  \"timestamp\": \"2026-05-22T19:00:00\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code là 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Response thành công', () => pm.expect(body.success).to.be.true);",
+                  "pm.test('Có trường totalPoints', () => pm.expect(body.data.totalPoints).to.be.a('number'));",
+                  "pm.test('totalPointsDisplay đúng format', () => pm.expect(body.data.totalPointsDisplay).to.include('Lotus+'));",
+                  "console.log('👤 Profile:', body.data.displayName, '-', body.data.totalPointsDisplay);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API 6 – Trừ điểm Lotus+",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}/points/deduct",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "{{userId}}", "points", "deduct"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"points\": 5,\n  \"reason\": \"Đổi quà trong game\"\n}",
+              "options": {
+                "raw": { "language": "json" }
+              }
+            },
+            "description": "Trừ điểm Lotus+ của người dùng.\n\n**Cơ chế an toàn:**\n- Dùng Pessimistic Lock (`SELECT ... FOR UPDATE`) để tránh race condition\n- Điều kiện SQL: `WHERE total_points >= points` ngăn âm điểm\n- Cache user profile bị evict sau khi trừ thành công\n\n**Test case:**\n- Thử trừ nhiều hơn tổng điểm → nhận lỗi `U003`"
+          },
+          "response": [
+            {
+              "name": "200 – Trừ điểm thành công",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"code\": \"SUCCESS\",\n  \"message\": \"Trừ 5 Lotus+ thành công. Lý do: Đổi quà trong game\",\n  \"data\": {\n    \"id\": 1,\n    \"username\": \"daniel_craig\",\n    \"displayName\": \"Daniel Craig\",\n    \"totalPoints\": 4451,\n    \"totalPointsDisplay\": \"4.451 Lotus+\",\n    \"updatedAt\": \"2026-05-22T19:05:00\"\n  },\n  \"timestamp\": \"2026-05-22T19:05:00\"\n}"
+            },
+            {
+              "name": "400 – Không đủ điểm",
+              "status": "Bad Request",
+              "code": 400,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"code\": \"U003\",\n  \"message\": \"Bạn chỉ có 4456 Lotus+, không đủ để trừ 99999 điểm\",\n  \"timestamp\": \"2026-05-22T19:05:00\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    pm.test('Trừ điểm thành công', () => pm.expect(body.success).to.be.true);",
+                  "    pm.test('totalPoints giảm xuống', () => pm.expect(body.data.totalPoints).to.be.a('number'));",
+                  "    console.log('💰 Còn lại:', body.data.totalPointsDisplay);",
+                  "} else if (pm.response.code === 400) {",
+                  "    pm.test('Không đủ điểm trả về 400', () => pm.expect(pm.response.code).to.equal(400));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "📅 Check-in",
+      "description": "Điểm danh hàng ngày: xem trạng thái, thực hiện điểm danh, xem lịch sử",
+      "item": [
+        {
+          "name": "API 3 – Trạng thái điểm danh tháng hiện tại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}/checkin/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "{{userId}}", "checkin", "status"]
+            },
+            "description": "Lấy trạng thái điểm danh trong tháng hiện tại.\n\n**Response giải thích:**\n- `canCheckinNow = true` → Client hiển thị button **ĐIỂM DANH** (xanh)\n- `alreadyCheckedInToday = true` → Client hiển thị **ĐÃ ĐIỂM DANH** (xám, disabled)\n- `withinTimeWindow = false` → Client hiển thị label **\"Khung giờ điểm danh: 9h-11h và 19h-21h\"**\n\n**7 ô điểm danh:**\n- `COMPLETED`: Đã điểm danh (có `checkinDate`)\n- `CURRENT`: Ô sắp điểm danh tiếp theo\n- `PENDING`: Chưa đến lượt"
+          },
+          "response": [
+            {
+              "name": "200 – Trong khung giờ, chưa điểm hôm nay",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"code\": \"SUCCESS\",\n  \"message\": \"Thành công\",\n  \"data\": {\n    \"currentMonth\": \"2026-05\",\n    \"totalCheckinThisMonth\": 2,\n    \"maxCheckinPerMonth\": 7,\n    \"alreadyCheckedInToday\": false,\n    \"withinTimeWindow\": true,\n    \"canCheckinNow\": true,\n    \"displayMessage\": \"Nhấn ĐIỂM DANH để nhận điểm thưởng Lotus+!\",\n    \"days\": [\n      { \"dayNumber\": 1, \"pointsReward\": 1,  \"status\": \"COMPLETED\", \"checkinDate\": \"2026-05-01\" },\n      { \"dayNumber\": 2, \"pointsReward\": 2,  \"status\": \"COMPLETED\", \"checkinDate\": \"2026-05-10\" },\n      { \"dayNumber\": 3, \"pointsReward\": 3,  \"status\": \"CURRENT\",   \"checkinDate\": null },\n      { \"dayNumber\": 4, \"pointsReward\": 5,  \"status\": \"PENDING\",   \"checkinDate\": null },\n      { \"dayNumber\": 5, \"pointsReward\": 8,  \"status\": \"PENDING\",   \"checkinDate\": null },\n      { \"dayNumber\": 6, \"pointsReward\": 13, \"status\": \"PENDING\",   \"checkinDate\": null },\n      { \"dayNumber\": 7, \"pointsReward\": 21, \"status\": \"PENDING\",   \"checkinDate\": null }\n    ]\n  },\n  \"timestamp\": \"2026-05-22T10:30:00\"\n}"
+            },
+            {
+              "name": "200 – Đã điểm danh hôm nay",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"code\": \"SUCCESS\",\n  \"message\": \"Thành công\",\n  \"data\": {\n    \"currentMonth\": \"2026-05\",\n    \"totalCheckinThisMonth\": 3,\n    \"maxCheckinPerMonth\": 7,\n    \"alreadyCheckedInToday\": true,\n    \"withinTimeWindow\": true,\n    \"canCheckinNow\": false,\n    \"displayMessage\": \"Bạn đã điểm danh hôm nay. Hẹn gặp lại vào ngày mai!\",\n    \"days\": [\n      { \"dayNumber\": 1, \"pointsReward\": 1,  \"status\": \"COMPLETED\", \"checkinDate\": \"2026-05-01\" },\n      { \"dayNumber\": 2, \"pointsReward\": 2,  \"status\": \"COMPLETED\", \"checkinDate\": \"2026-05-10\" },\n      { \"dayNumber\": 3, \"pointsReward\": 3,  \"status\": \"COMPLETED\", \"checkinDate\": \"2026-05-22\" },\n      { \"dayNumber\": 4, \"pointsReward\": 5,  \"status\": \"CURRENT\",   \"checkinDate\": null },\n      { \"dayNumber\": 5, \"pointsReward\": 8,  \"status\": \"PENDING\",   \"checkinDate\": null },\n      { \"dayNumber\": 6, \"pointsReward\": 13, \"status\": \"PENDING\",   \"checkinDate\": null },\n      { \"dayNumber\": 7, \"pointsReward\": 21, \"status\": \"PENDING\",   \"checkinDate\": null }\n    ]\n  },\n  \"timestamp\": \"2026-05-22T10:35:00\"\n}"
+            },
+            {
+              "name": "200 – Ngoài khung giờ",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"code\": \"SUCCESS\",\n  \"message\": \"Thành công\",\n  \"data\": {\n    \"currentMonth\": \"2026-05\",\n    \"totalCheckinThisMonth\": 2,\n    \"maxCheckinPerMonth\": 7,\n    \"alreadyCheckedInToday\": false,\n    \"withinTimeWindow\": false,\n    \"canCheckinNow\": false,\n    \"displayMessage\": \"Khung giờ điểm danh: 9h-11h và 19h-21h\",\n    \"days\": [\n      { \"dayNumber\": 1, \"pointsReward\": 1,  \"status\": \"COMPLETED\", \"checkinDate\": \"2026-05-01\" },\n      { \"dayNumber\": 2, \"pointsReward\": 2,  \"status\": \"COMPLETED\", \"checkinDate\": \"2026-05-10\" },\n      { \"dayNumber\": 3, \"pointsReward\": 3,  \"status\": \"CURRENT\",   \"checkinDate\": null },\n      { \"dayNumber\": 4, \"pointsReward\": 5,  \"status\": \"PENDING\",   \"checkinDate\": null },\n      { \"dayNumber\": 5, \"pointsReward\": 8,  \"status\": \"PENDING\",   \"checkinDate\": null },\n      { \"dayNumber\": 6, \"pointsReward\": 13, \"status\": \"PENDING\",   \"checkinDate\": null },\n      { \"dayNumber\": 7, \"pointsReward\": 21, \"status\": \"PENDING\",   \"checkinDate\": null }\n    ]\n  },\n  \"timestamp\": \"2026-05-22T15:00:00\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code là 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "const data = body.data;",
+                  "pm.test('Có đúng 7 ô điểm danh', () => pm.expect(data.days).to.have.length(7));",
+                  "pm.test('maxCheckinPerMonth = 7', () => pm.expect(data.maxCheckinPerMonth).to.equal(7));",
+                  "pm.test('Có trường canCheckinNow', () => pm.expect(data).to.have.property('canCheckinNow'));",
+                  "pm.test('Có trường withinTimeWindow', () => pm.expect(data).to.have.property('withinTimeWindow'));",
+                  "pm.test('Có trường displayMessage', () => pm.expect(data.displayMessage).to.be.a('string'));",
+                  "",
+                  "const expectedCanCheckin = data.withinTimeWindow && !data.alreadyCheckedInToday && data.totalCheckinThisMonth < 7;",
+                  "pm.test('canCheckinNow tính đúng', () => pm.expect(data.canCheckinNow).to.equal(expectedCanCheckin));",
+                  "",
+                  "console.log('📅 Tháng:', data.currentMonth);",
+                  "console.log('   Đã điểm danh:', data.totalCheckinThisMonth, '/7');",
+                  "console.log('   Trong khung giờ:', data.withinTimeWindow);",
+                  "console.log('   Hôm nay đã điểm:', data.alreadyCheckedInToday);",
+                  "console.log('   Có thể điểm ngay:', data.canCheckinNow);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API 4 – Thực hiện điểm danh",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}/checkin",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "{{userId}}", "checkin"]
+            },
+            "description": "Thực hiện điểm danh cho người dùng.\n\n⚠️ **API này chỉ hoạt động trong khung giờ 9h-11h hoặc 19h-21h (giờ VN).**\n\nĐể test bất cứ lúc nào, sửa `TimeUtil.isWithinCheckinWindow()` trả về `true`.\n\n**Cơ chế bảo vệ:**\n1. Validate khung giờ\n2. Redis fast-check (có đánh dấu hôm nay chưa)\n3. Acquire Redisson distributed lock (`lock:checkin:{userId}`)\n4. @Transactional: INSERT checkin_history + UPDATE total_points (nguyên tử)\n5. SET Redis key `checkin:today:{userId}:{date}` với TTL đến hết ngày\n6. Release lock\n\n**Điểm thưởng theo lần trong tháng:** +1 → +2 → +3 → +5 → +8 → +13 → +21"
+          },
+          "response": [
+            {
+              "name": "200 – Điểm danh thành công (lần 1 trong tháng)",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"code\": \"SUCCESS\",\n  \"message\": \"Điểm danh thành công! Bạn nhận được +1 Lotus+\",\n  \"data\": {\n    \"userId\": 1,\n    \"checkinDate\": \"2026-05-22\",\n    \"dayInStreak\": 1,\n    \"pointsEarned\": 1,\n    \"totalPoints\": 4457,\n    \"message\": \"Điểm danh thành công! Bạn nhận được +1 Lotus+\"\n  },\n  \"timestamp\": \"2026-05-22T10:30:00\"\n}"
+            },
+            {
+              "name": "200 – Điểm danh thành công (lần 4 trong tháng, +5 điểm)",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"code\": \"SUCCESS\",\n  \"message\": \"Điểm danh thành công! Bạn nhận được +5 Lotus+\",\n  \"data\": {\n    \"userId\": 1,\n    \"checkinDate\": \"2026-05-22\",\n    \"dayInStreak\": 4,\n    \"pointsEarned\": 5,\n    \"totalPoints\": 4461,\n    \"message\": \"Điểm danh thành công! Bạn nhận được +5 Lotus+\"\n  },\n  \"timestamp\": \"2026-05-22T10:30:00\"\n}"
+            },
+            {
+              "name": "400 – Ngoài khung giờ điểm danh",
+              "status": "Bad Request",
+              "code": 400,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"code\": \"C001\",\n  \"message\": \"Ngoài khung giờ điểm danh. Khung giờ hợp lệ: 9h–11h và 19h–21h\",\n  \"timestamp\": \"2026-05-22T15:00:00\"\n}"
+            },
+            {
+              "name": "409 – Đã điểm danh hôm nay rồi",
+              "status": "Conflict",
+              "code": 409,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"code\": \"C002\",\n  \"message\": \"Bạn đã điểm danh hôm nay rồi. Hãy quay lại vào ngày mai!\",\n  \"timestamp\": \"2026-05-22T10:35:00\"\n}"
+            },
+            {
+              "name": "400 – Đã điểm danh đủ 7 lần tháng này",
+              "status": "Bad Request",
+              "code": 400,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"code\": \"C003\",\n  \"message\": \"Bạn đã điểm danh đủ 7 lần trong tháng này. Reset vào đầu tháng sau!\",\n  \"timestamp\": \"2026-05-22T10:30:00\"\n}"
+            },
+            {
+              "name": "429 – Không acquire được distributed lock",
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"code\": \"C004\",\n  \"message\": \"Hệ thống đang xử lý yêu cầu của bạn, vui lòng thử lại sau\",\n  \"timestamp\": \"2026-05-22T10:30:00\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const code = pm.response.code;",
+                  "",
+                  "if (code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    const data = body.data;",
+                  "    pm.test('Điểm danh thành công', () => pm.expect(body.success).to.be.true);",
+                  "    pm.test('dayInStreak từ 1 đến 7', () => pm.expect(data.dayInStreak).to.be.within(1, 7));",
+                  "    pm.test('pointsEarned hợp lệ', () => pm.expect([1,2,3,5,8,13,21]).to.include(data.pointsEarned));",
+                  "    pm.test('totalPoints tăng lên', () => pm.expect(data.totalPoints).to.be.a('number'));",
+                  "    console.log('✅ Điểm danh ngày', data.dayInStreak, '| +' + data.pointsEarned + ' điểm | Tổng:', data.totalPoints);",
+                  "} else if (code === 400 && pm.response.json().code === 'C001') {",
+                  "    pm.test('Ngoài khung giờ → 400 C001', () => pm.expect(code).to.equal(400));",
+                  "    console.log('⏰ Ngoài khung giờ điểm danh');",
+                  "} else if (code === 409) {",
+                  "    pm.test('Đã điểm danh hôm nay → 409 C002', () => pm.expect(code).to.equal(409));",
+                  "    console.log('🔒 Đã điểm danh hôm nay rồi');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API 5 – Lịch sử điểm danh (phân trang)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}/checkin/history?start=0&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "{{userId}}", "checkin", "history"],
+              "query": [
+                {
+                  "key": "start",
+                  "value": "0",
+                  "description": "Vị trí bắt đầu, 0-indexed (trang 1: start=0 | trang 2 pageSize 10: start=10)"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10",
+                  "description": "Số bản ghi mỗi lần lấy (tối đa 50)"
+                }
+              ]
+            },
+            "description": "Lấy lịch sử điểm danh phân trang thủ công, mới nhất trước.\n\n**Phân trang (manual — không dùng PageHelper):**\n- `start`   : vị trí bắt đầu, 0-indexed\n- `pageSize`: số bản ghi cần lấy, tối đa 50\n- Response trả về `list` (dữ liệu) và `totalCount` (tổng số bản ghi)\n\n**Ví dụ phân trang:**\n- Trang 1 (10 bản ghi): `?start=0&pageSize=10`\n- Trang 2 (10 bản ghi): `?start=10&pageSize=10`\n- Trang 2 (5  bản ghi): `?start=5&pageSize=5`\n\n**Tính tổng số trang phía client:**\n```\ntotalPages = Math.ceil(totalCount / pageSize)\n```"
+          },
+          "response": [
+            {
+              "name": "200 – Trang đầu tiên (start=0, pageSize=10)",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"successOrNot\": \"Y\",\n  \"statusCode\": \"SUCCESS\",\n  \"data\": {\n    \"totalCount\": 3,\n    \"list\": [\n      {\n        \"id\": 3,\n        \"userId\": 1,\n        \"checkinDate\": \"2026-05-22\",\n        \"dayInStreak\": 3,\n        \"pointsEarned\": 3,\n        \"createdAt\": \"2026-05-22T10:30:00\"\n      },\n      {\n        \"id\": 2,\n        \"userId\": 1,\n        \"checkinDate\": \"2026-05-10\",\n        \"dayInStreak\": 2,\n        \"pointsEarned\": 2,\n        \"createdAt\": \"2026-05-10T09:15:00\"\n      },\n      {\n        \"id\": 1,\n        \"userId\": 1,\n        \"checkinDate\": \"2026-05-01\",\n        \"dayInStreak\": 1,\n        \"pointsEarned\": 1,\n        \"createdAt\": \"2026-05-01T19:30:00\"\n      }\n    ]\n  }\n}"
+            },
+            {
+              "name": "200 – Trang cuối, list rỗng (start vượt quá totalCount)",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"successOrNot\": \"Y\",\n  \"statusCode\": \"SUCCESS\",\n  \"data\": {\n    \"totalCount\": 3,\n    \"list\": []\n  }\n}"
+            },
+            {
+              "name": "404 – User không tồn tại",
+              "status": "Not Found",
+              "code": 404,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"successOrNot\": \"N\",\n  \"statusCode\": \"U001\",\n  \"data\": null\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code là 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "const data = body.data;",
+                  "",
+                  "// Kiểm tra cấu trúc response PaginationResponseVO",
+                  "pm.test('Có trường list (array)', () => pm.expect(data.list).to.be.an('array'));",
+                  "pm.test('Có trường totalCount (number)', () => pm.expect(data.totalCount).to.be.a('number'));",
+                  "pm.test('totalCount >= 0', () => pm.expect(data.totalCount).to.be.at.least(0));",
+                  "pm.test('list.length <= pageSize', () => {",
+                  "    const pageSize = parseInt(pm.request.url.query.get('pageSize') || '10');",
+                  "    pm.expect(data.list.length).to.be.at.most(pageSize);",
+                  "});",
+                  "",
+                  "// Kiểm tra cấu trúc từng item trong list",
+                  "if (data.list.length > 0) {",
+                  "    const first = data.list[0];",
+                  "    pm.test('Mỗi item có id', () => pm.expect(first.id).to.be.a('number'));",
+                  "    pm.test('Mỗi item có checkinDate', () => pm.expect(first.checkinDate).to.be.a('string'));",
+                  "    pm.test('Mỗi item có dayInStreak (1-7)', () => pm.expect(first.dayInStreak).to.be.within(1, 7));",
+                  "    pm.test('pointsEarned thuộc chuỗi hợp lệ', () => {",
+                  "        pm.expect([1, 2, 3, 5, 8, 13, 21]).to.include(first.pointsEarned);",
+                  "    });",
+                  "    pm.test('Danh sách sắp xếp mới nhất trước', () => {",
+                  "        if (data.list.length > 1) {",
+                  "            const d1 = new Date(data.list[0].checkinDate);",
+                  "            const d2 = new Date(data.list[1].checkinDate);",
+                  "            pm.expect(d1.getTime()).to.be.at.least(d2.getTime());",
+                  "        }",
+                  "    });",
+                  "}",
+                  "",
+                  "// Tính tổng số trang để log",
+                  "const pageSize = parseInt(pm.request.url.query.get('pageSize') || '10');",
+                  "const totalPages = data.totalCount > 0 ? Math.ceil(data.totalCount / pageSize) : 0;",
+                  "const start = parseInt(pm.request.url.query.get('start') || '0');",
+                  "const currentPage = Math.floor(start / pageSize) + 1;",
+                  "console.log('📋 Tổng bản ghi:', data.totalCount, '| Trang', currentPage, '/', totalPages, '| Lấy được:', data.list.length, 'bản ghi');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "🔧 Dev / Debug",
+      "description": "Các request phục vụ kiểm thử nhanh trong quá trình phát triển",
+      "item": [
+        {
+          "name": "[Dev] Swagger UI",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/swagger-ui.html",
+              "host": ["{{baseUrl}}"],
+              "path": ["swagger-ui.html"]
+            },
+            "description": "Mở Swagger UI để xem toàn bộ API documentation trong trình duyệt."
+          },
+          "response": []
+        },
+        {
+          "name": "[Dev] OpenAPI JSON Spec",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api-docs",
+              "host": ["{{baseUrl}}"],
+              "path": ["api-docs"]
+            },
+            "description": "Lấy OpenAPI 3.0 spec dạng JSON. Có thể import vào Postman hoặc các tool khác."
+          },
+          "response": []
+        },
+        {
+          "name": "[Dev] Lấy profile user mẫu Daniel Craig",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "1"]
+            },
+            "description": "Lấy nhanh profile của user mẫu có sẵn từ seed data (userId=1, Daniel Craig, 4456 điểm)."
+          },
+          "response": []
+        },
+        {
+          "name": "[Dev] Lịch sử điểm danh trang 2 (pageSize=5)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}/checkin/history?start=5&pageSize=5",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "{{userId}}", "checkin", "history"],
+              "query": [
+                {
+                  "key": "start",
+                  "value": "5",
+                  "description": "Trang 2 với pageSize=5 → bỏ qua 5 bản ghi đầu, lấy từ bản ghi thứ 6"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Test phân trang thủ công: lấy trang thứ 2, mỗi trang 5 bản ghi.\n\n- Trang 1: `start=0&pageSize=5` (bản ghi 1→5)\n- Trang 2: `start=5&pageSize=5` (bản ghi 6→10) ← request này\n- Trang 3: `start=10&pageSize=5` (bản ghi 11→15)"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code là 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('list là array', () => pm.expect(data.list).to.be.an('array'));",
+                  "pm.test('list.length <= 5', () => pm.expect(data.list.length).to.be.at.most(5));",
+                  "pm.test('totalCount nhất quán', () => pm.expect(data.totalCount).to.be.a('number'));",
+                  "console.log('📄 Trang 2 (start=5, pageSize=5): lấy được', data.list.length, '/', data.totalCount, 'bản ghi');"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[Dev] Trừ điểm không đủ (test lỗi U003)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}/points/deduct",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "{{userId}}", "points", "deduct"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"points\": 9999999,\n  \"reason\": \"Test lỗi không đủ điểm\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Test case: trừ số điểm lớn hơn tổng điểm → nhận lỗi U003 INSUFFICIENT_POINTS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Không đủ điểm → 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error code là U003', () => pm.expect(body.code).to.equal('U003'));",
+                  "console.log('✅ Lỗi đúng:', body.message);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ]
+}

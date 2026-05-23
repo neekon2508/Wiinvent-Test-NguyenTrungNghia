@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+ 
+    <!--
+        ============================================================
+        MASTER CHANGELOG
+        Quy tắc:
+          - Chỉ dùng file này như entry point, không viết changeSet ở đây
+          - Thêm version mới bằng cách thêm includeAll phía dưới
+          - KHÔNG xóa hoặc sửa thứ tự các include đã có
+        ============================================================
+    -->
+ 
+    <!-- ── Schema: v1.0.0 ── -->
+    <includeAll path="db/changelog/changes/v1.0.0/"
+                relativeToChangelogFile="false"/>
+ 
+    <!--
+        Khi có version mới, thêm vào đây:
+        <includeAll path="db/changelog/changes/v1.1.0/"
+                    relativeToChangelogFile="false"/>
+    -->
+ 
+    <!-- ── Seed data: chỉ chạy trên môi trường dev ── -->
+    <includeAll path="db/changelog/changes/data/"
+                relativeToChangelogFile="false"
+                context="dev"/>
+ 
+</databaseChangeLog>

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.neekon.daily_checkin.repository.UserRepository">
+
+    <resultMap id="UserResultMap" type="User">
+        <id     property="id"          column="id"/>
+        <result property="username"    column="username"/>
+        <result property="displayName" column="display_name"/>
+        <result property="avatarUrl"   column="avatar_url"/>
+        <result property="totalPoints" column="total_points"/>
+        <result property="createdAt"   column="created_at"/>
+        <result property="updatedAt"   column="updated_at"/>
+    </resultMap>
+
+    <sql id="selectColumns">
+        id, username, display_name, avatar_url, total_points, created_at, updated_at
+    </sql>
+
+    <!-- ==================== INSERT ==================== -->
+    <!--
+        useGeneratedKeys="true" keyProperty="id":
+        Sau khi INSERT, MySQL trả về auto-increment ID và MyBatis sẽ
+        điền lại vào trường id của object User được truyền vào.
+    -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" parameterType="User">
+        INSERT INTO users (username, display_name, avatar_url, total_points, created_at, updated_at)
+        VALUES (#{username}, #{displayName}, #{avatarUrl}, #{totalPoints}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <!-- ==================== SELECT ==================== -->
+    <select id="findById" resultMap="UserResultMap">
+        SELECT <include refid="selectColumns"/>
+        FROM users
+        WHERE id = #{id}
+    </select>
+
+    <!--
+        SELECT ... FOR UPDATE: Khóa hàng (row lock) trong transaction hiện tại.
+        Các transaction khác cố SELECT FOR UPDATE cùng row sẽ bị block cho đến khi
+        transaction này commit hoặc rollback. Dùng khi trừ điểm để tránh lost update.
+    -->
+    <select id="findByIdForUpdate" resultMap="UserResultMap">
+        SELECT <include refid="selectColumns"/>
+        FROM users
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="existsById" resultType="boolean">
+        SELECT COUNT(1) > 0
+        FROM users
+        WHERE id = #{id}
+    </select>
+
+    <select id="existsByUsername" resultType="boolean">
+        SELECT COUNT(1) > 0
+        FROM users
+        WHERE username = #{username}
+    </select>
+
+    <!-- ==================== UPDATE ==================== -->
+    <!--
+        Cộng điểm bằng UPDATE nguyên tử – tránh race condition của pattern SELECT + UPDATE.
+        total_points = total_points + N đảm bảo không bị lost update nếu có concurrent requests.
+    -->
+    <update id="addPoints">
+        UPDATE users
+        SET total_points = total_points + #{points},
+            updated_at   = #{now}
+        WHERE id = #{userId}
+    </update>
+
+    <!--
+        Trừ điểm an toàn với điều kiện: chỉ trừ khi total_points >= points.
+        Trả về 0 row affected nếu không đủ điểm → service layer xử lý lỗi.
+        Không cần FOR UPDATE ở đây vì đã dùng findByIdForUpdate trước đó.
+    -->
+    <update id="deductPoints">
+        UPDATE users
+        SET total_points = total_points - #{points},
+            updated_at   = #{now}
+        WHERE id = #{userId}
+          AND total_points >= #{points}
+    </update>
+   
+</mapper>

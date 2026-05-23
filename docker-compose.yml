@@ -1,0 +1,39 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: daily-checkin-mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=daily_checkin
+      - MYSQL_USER=user
+      - MYSQL_PASSWORD=secret
+    ports:
+      - "3306:3306"
+    # volumes:
+    #   - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+
+  redis:
+    image: redis:7.4
+    container_name: daily-checkin-redis
+    ports:
+      - "6379:6379"
+    # volumes:
+    #   - redis_data:/data
+    command: redis-server --requirepass secret
+    networks:
+      - backend
+
+# volumes:
+#   mysql_data:
+#   redis_data:
+
+networks:
+  backend:
+    driver: bridge

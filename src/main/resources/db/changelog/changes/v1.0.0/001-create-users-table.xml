@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!--
+        [FIX] Tách thành 2 changeSet riêng biệt:
+          1. Tạo bảng + index (schema)
+          2. Seed data → chuyển sang file data/seed-users.xml với context="dev"
+
+        Lý do: nếu insert lỗi, không nên rollback cả việc tạo bảng.
+        Ngoài ra seed data KHÔNG được chạy trên production.
+    -->
+
+    <!-- ═══════════════════════════════════════════════
+         changeSet 1: Tạo bảng users
+         ═══════════════════════════════════════════════ -->
+    <changeSet id="v1.0.0-001-create-users-table" author="neekon">
+        <comment>Tạo bảng users để lưu thông tin người dùng</comment>
+
+        <createTable tableName="users">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="username" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true"
+                             uniqueConstraintName="uq_users_username"/>
+            </column>
+            <column name="display_name" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="avatar_url" type="VARCHAR(500)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="total_points" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+
+            <!--
+                [FIX] Dùng defaultValueComputed thay vì để app tự set.
+                Đảm bảo created_at luôn có giá trị kể cả khi insert thủ công.
+            -->
+            <column name="created_at" type="DATETIME"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <!--
+                updated_at: app sẽ set khi update.
+                Nếu muốn DB tự update, cần trigger riêng (xem changeSet bên dưới).
+            -->
+            <column name="updated_at" type="DATETIME"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!--
+            [FIX] Bỏ index idx_users_username vì unique=true trên cột
+            đã tạo index ngầm định trong MySQL/PostgreSQL.
+            Giữ lại tên constraint rõ ràng qua uniqueConstraintName ở trên.
+        -->
+
+        <!-- Liquibase tự sinh rollback cho createTable -->
+        <rollback>
+            <dropTable tableName="users"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

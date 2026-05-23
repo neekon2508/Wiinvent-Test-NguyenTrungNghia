@@ -1,0 +1,21 @@
+spring:
+  liquibase:
+    change-log: classpath:db/changelog/db-changelog-master.xml
+    enabled: true
+    contexts: dev
+    drop-first: true
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    jdbc-url: jdbc:mysql://localhost:3306/daily_checkin?allowPublicKeyRetrieval=true&useSSL=false
+    username: user
+    password: secret
+    hikari:
+      connection-timeout: 60000
+      connection-test-query: SELECT 1 FROM DUAL
+      maximum-pool-size: 10
+      minimum-idle: 2
+      max-lifetime: 300000
+      idle-timeout: 240000
+      keepalive-time: 60000
+      leak-detection-threshold: 60000
+      validation-timeout: 3000

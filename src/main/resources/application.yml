@@ -1,0 +1,74 @@
+spring:
+  application:
+    name: daily-checkin
+  profiles:
+    group:
+      dev: common, dev
+      stg: common, stg
+      prd: common, prd
+    active: dev
+---
+spring:
+  config:
+    activate:
+      on-profile: common
+
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 15MB
+
+  data:
+    redis:
+      port: 6379
+      host: localhost
+      password: secret
+
+springdoc:
+  packages-to-scan: com.neekon.daily_checkin
+  default-consumes-media-type: application/json;charset=UTF-8
+  default-produces-media-type: application/json;charset=UTF-8
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    operations-sorter: alpha
+    tags-sorter: alpha
+
+server:
+  port: 8080
+  servlet:
+    context-path: /
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+mybatis:
+  mapper-locations: classpath:sqlMapper/**/*.xml
+  type-aliases-package: com.neekon.daily_checkin
+  configuration:
+    return-instance-for-empty-row: false
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+    import:
+      - classpath:config/dev/config.yml
+---
+spring:
+  config:
+    activate:
+      on-profile: stg
+    import:
+      - classpath:config/stg/config.yml
+---
+spring:
+  config:
+    activate:
+      on-profile: prd
+    import:
+      - classpath:config/prd/config.yml

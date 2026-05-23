@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="v1.0.0-002-create-checkin-history-table" author="neekon">
+        <comment>Tạo bảng checkin_history để lưu lịch sử điểm danh của từng user</comment>
+
+        <createTable tableName="checkin_history">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="BIGINT">
+                <!--
+                    [KEEP] FK đặt trong constraints là đúng.
+                    Đảm bảo không insert checkin cho user không tồn tại.
+                -->
+                <constraints nullable="false"
+                             foreignKeyName="fk_checkin_user"
+                             references="users(id)"/>
+            </column>
+
+            <!-- Chỉ lưu DATE — không lưu time vì điểm danh tính theo ngày -->
+            <column name="checkin_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+
+            <!-- Ngày thứ mấy trong chuỗi streak (1-7) -->
+            <column name="day_in_streak" type="INT">
+                <constraints nullable="false"/>
+            </column>
+
+            <!-- Điểm thưởng nhận được trong lần checkin này -->
+            <column name="points_earned" type="INT">
+                <constraints nullable="false"/>
+            </column>
+
+            <!--
+                [FIX] Thêm defaultValueComputed để DB tự set thay vì phụ thuộc app.
+            -->
+            <column name="created_at" type="DATETIME"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!--
+            Index composite (user_id, checkin_date):
+            - Dùng cho query: "user X đã checkin ngày Y chưa?"
+              WHERE user_id = ? AND checkin_date = ?
+            - Dùng cho query: "lịch sử checkin của user X theo tháng"
+              WHERE user_id = ? AND checkin_date BETWEEN ? AND ?
+            - descending trên checkin_date giúp ORDER BY checkin_date DESC hiệu quả hơn
+        -->
+        <createIndex indexName="idx_checkin_user_date"
+                     tableName="checkin_history">
+            <column name="user_id"/>
+            <column name="checkin_date" descending="true"/>
+        </createIndex>
+
+        <!--
+            [FIX] Bỏ idx_checkin_user_month vì idx_checkin_user_date
+            đã cover hoàn toàn cả hai query pattern (point lookup + range scan).
+            Giữ 2 index trên cùng (user_id, checkin_date) là lãng phí write performance.
+        -->
+
+        <!--
+            Unique constraint ở tầng DB: mỗi user chỉ checkin 1 lần/ngày.
+            Đây là safety net — logic nghiệp vụ vẫn nên check ở application layer trước.
+        -->
+        <addUniqueConstraint
+                constraintName="uq_checkin_user_date"
+                tableName="checkin_history"
+                columnNames="user_id, checkin_date"/>
+
+        <rollback>
+            <dropTable tableName="checkin_history"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

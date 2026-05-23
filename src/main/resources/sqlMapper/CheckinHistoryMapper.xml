@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.neekon.daily_checkin.repository.CheckinHistoryRepository">
+
+    <resultMap id="CheckinHistoryResultMap" type="CheckinHistory">
+        <id     property="id"           column="id"/>
+        <result property="userId"       column="user_id"/>
+        <result property="checkinDate"  column="checkin_date"/>
+        <result property="dayInStreak"  column="day_in_streak"/>
+        <result property="pointsEarned" column="points_earned"/>
+        <result property="createdAt"    column="created_at"/>
+    </resultMap>
+
+    <sql id="selectColumns">
+        id, user_id, checkin_date, day_in_streak, points_earned, created_at
+    </sql>
+
+    <!-- ==================== INSERT ==================== -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" parameterType="CheckinHistory">
+        INSERT INTO checkin_history (user_id, checkin_date, day_in_streak, points_earned, created_at)
+        VALUES (#{userId}, #{checkinDate}, #{dayInStreak}, #{pointsEarned}, #{createdAt})
+    </insert>
+
+    <!-- ==================== SELECT ==================== -->
+    <!--
+        Kiểm tra nhanh bằng COUNT(1) > 0 – MySQL optimizer sẽ dừng scan ngay khi tìm thấy 1 row.
+        Sử dụng index: idx_checkin_user_date (user_id, checkin_date).
+    -->
+    <select id="existsByUserIdAndCheckinDate" resultType="boolean">
+        SELECT COUNT(1) > 0
+        FROM checkin_history
+        WHERE user_id     = #{userId}
+          AND checkin_date = #{checkinDate}
+    </select>
+
+    <!--
+        Đếm số lần điểm danh trong tháng – dùng index idx_checkin_user_date.
+        BETWEEN là inclusive ở cả 2 đầu (startDate và endDate đều được tính).
+    -->
+    <select id="countByUserIdAndDateRange" resultType="long">
+        SELECT COUNT(1)
+        FROM checkin_history
+        WHERE user_id     = #{userId}
+          AND checkin_date BETWEEN #{startDate} AND #{endDate}
+    </select>
+
+    <!--
+        Lấy lịch sử trong tháng, sắp theo ngày tăng dần.
+        Dùng để build 7 ô trạng thái điểm danh (dayInStreak 1→7).
+    -->
+    <select id="findByUserIdAndDateRangeOrderByDateAsc" resultMap="CheckinHistoryResultMap">
+        SELECT <include refid="selectColumns"/>
+        FROM checkin_history
+        WHERE user_id     = #{userId}
+          AND checkin_date BETWEEN #{startDate} AND #{endDate}
+        ORDER BY checkin_date ASC
+    </select>
+
+     <select id="countByUserId" resultType="int">
+        SELECT COUNT(1)
+        FROM checkin_history
+        WHERE user_id = #{userId}
+    </select>
+
+    <select id="findByUserIdOrderByDateDescPaginated" resultMap="CheckinHistoryResultMap">
+        SELECT <include refid="selectColumns"/>
+        FROM checkin_history
+        WHERE user_id = #{userId}
+        ORDER BY checkin_date DESC
+        LIMIT #{pageSize} OFFSET #{start}
+    </select>
+</mapper>
